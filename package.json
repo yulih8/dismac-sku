@@ -1,0 +1,6 @@
+{
+  "name": "dismac-descarga-imagenes",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Busca productos en Dismac por SKU o nombre y descarga sus imagenes en lote."
+}

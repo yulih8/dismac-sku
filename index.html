@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dismac · Descarga de imágenes por SKU o nombre</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<style>
+  :root{
+    --ink:#1A1113; --paper:#F5F1F1; --surface:#FFFFFF; --line:#E7DEDE;
+    --muted:#75686A; --accent:#E30613; --accent-dark:#B60510; --accent-soft:#FDE7E8;
+    --ok:#1F8F5F; --ok-soft:#E4F4EC; --info:#2563EB; --info-soft:#E5EDFD;
+    --warn:#B4741A; --warn-soft:#FAF1E1; --err:#CE3B3B; --err-soft:#FBE9E9;
+    --radius:14px; --shadow:0 1px 2px rgba(26,17,19,.06),0 8px 24px rgba(26,17,19,.06);
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:"Inter",system-ui,sans-serif;font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;padding-bottom:96px}
+  a{color:var(--accent)}
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+  .topbar{height:5px;background:var(--accent)}
+  header{border-bottom:1px solid var(--line);background:var(--surface)}
+  .head-inner{display:flex;align-items:baseline;gap:16px;padding:22px 0;flex-wrap:wrap}
+  .logo{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:20px;letter-spacing:-.01em;display:flex;align-items:center;gap:11px}
+  .logo .mark{width:30px;height:30px;border-radius:7px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700}
+  .logo .txt{color:var(--ink)}
+  .tagline{color:var(--muted);font-size:13.5px}
+  .tagline b{color:var(--ink);font-weight:600}
+  section.panel{padding:28px 0 8px}
+  .lead h1{font-family:"Space Grotesk",sans-serif;font-weight:600;font-size:26px;line-height:1.15;letter-spacing:-.02em;margin:0 0 6px}
+  .lead p{color:var(--muted);margin:0 0 20px;max-width:62ch}
+
+  .mode-row{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+  .seg{display:inline-flex;background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:3px;gap:2px}
+  .seg button{background:transparent;border:none;padding:8px 15px;border-radius:8px;font-weight:600;font-size:13px;color:var(--muted);cursor:pointer}
+  .seg button.active{background:var(--accent);color:#fff}
+
+  label.fld{display:block;font-weight:600;font-size:13px;margin:0 0 8px}
+  .hint{color:var(--muted);font-weight:400;font-size:12.5px}
+  textarea#skus{width:100%;min-height:130px;resize:vertical;padding:14px 16px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);color:var(--ink);font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:13.5px;line-height:1.7}
+  textarea#skus:focus,input:focus,select:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-top:16px}
+  .grow{flex:1 1 auto}
+  button{font-family:"Inter",sans-serif;font-weight:600;font-size:14px;cursor:pointer;border:none;border-radius:10px;padding:11px 18px;transition:transform .06s ease,background .15s ease}
+  button:active{transform:translateY(1px)}
+  .btn-primary{background:var(--accent);color:#fff}
+  .btn-primary:hover{background:var(--accent-dark)}
+  .btn-primary:disabled{background:#EDA6AB;cursor:not-allowed}
+  .btn-ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+  .btn-ghost:hover{background:#fff}
+
+  details.settings{margin-top:14px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface)}
+  details.settings summary{cursor:pointer;padding:12px 16px;font-weight:600;font-size:13.5px;list-style:none;display:flex;align-items:center;gap:8px}
+  details.settings summary::-webkit-details-marker{display:none}
+  details.settings summary .chev{transition:transform .2s;color:var(--muted)}
+  details.settings[open] summary .chev{transform:rotate(90deg)}
+  .settings-body{padding:4px 16px 18px;border-top:1px solid var(--line)}
+  .grid-set{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:14px}
+  .set-item label{display:block;font-weight:600;font-size:12.5px;margin-bottom:6px}
+  select,input[type=text],input[type=number]{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:#fff;font-family:"Inter",sans-serif;font-size:13.5px;color:var(--ink)}
+  .set-note{font-size:12px;color:var(--muted);margin-top:6px;line-height:1.5}
+  .test-row{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .test-result{font-size:12.5px;font-family:"IBM Plex Mono",monospace;display:block;line-height:1.8;flex:1 1 260px}
+  .test-result .row-ok{color:var(--ok)} .test-result .row-bad{color:var(--err)} .test-result .row-note{color:var(--muted);font-family:"Inter",sans-serif;font-size:12px}
+
+  .status-bar{margin:26px 0 6px;display:none;align-items:center;gap:16px;flex-wrap:wrap}
+  .status-bar.on{display:flex}
+  .track{flex:1 1 240px;height:8px;border-radius:99px;background:#E7DEDE;overflow:hidden;min-width:200px}
+  .track .fill{height:100%;width:0;background:var(--accent);transition:width .25s ease}
+  .counts{display:flex;gap:14px;font-size:13px;font-family:"IBM Plex Mono",monospace;flex-wrap:wrap}
+  .counts span b{font-weight:600}
+  .c-ok{color:var(--ok)} .c-err{color:var(--err)} .c-tot{color:var(--muted)}
+  .conn-note{display:none;margin:4px 0 0;font-size:12.5px;color:var(--muted)}
+  .conn-note.on{display:block}
+  .conn-note b{color:var(--ink);font-family:"IBM Plex Mono",monospace}
+  .banner{display:none;margin:20px 0 0;padding:14px 16px;border-radius:var(--radius);font-size:13.5px;line-height:1.55;border:1px solid}
+  .banner.on{display:block}
+  .banner.err{background:var(--err-soft);border-color:#F1C9C9;color:#8f2626}
+  .banner.err b{color:#7a1f1f}
+  .banner code{background:#fff;padding:1px 6px;border-radius:5px;font-size:12px}
+
+  .results-tools{display:none;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:22px 0 14px}
+  .results-tools.on{display:flex}
+  .rt-left{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  .selcount{font-size:13px;color:var(--muted)}
+  .linklike{background:none;border:none;color:var(--accent);font-weight:600;padding:4px 2px;font-size:13px}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;margin-bottom:40px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column;animation:pop .3s ease both}
+  @keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .card-head{padding:14px 15px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:7px}
+  .q-line{display:flex;flex-direction:column;gap:3px}
+  .q-sku{font-family:"IBM Plex Mono",monospace;font-weight:600;font-size:13px;word-break:break-all}
+  .q-name{font-size:12.5px;color:var(--muted);word-break:break-word}
+  .q-tag{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;font-weight:600}
+  .badge{align-self:flex-start;font-size:11px;font-weight:600;padding:3px 9px;border-radius:99px;letter-spacing:.01em}
+  .b-ok{background:var(--ok-soft);color:var(--ok)}
+  .b-info{background:var(--info-soft);color:var(--info)}
+  .b-err{background:var(--err-soft);color:var(--err)}
+  .b-warn{background:var(--warn-soft);color:var(--warn)}
+  .b-load{background:var(--accent-soft);color:var(--accent)}
+  .pname{font-size:12.5px;color:var(--ink);line-height:1.4;font-weight:500}
+  .thumbs{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:var(--line);padding:2px}
+  .thumb{position:relative;aspect-ratio:1;background:#fff;overflow:hidden;cursor:pointer}
+  .thumb img{width:100%;height:100%;object-fit:contain;display:block}
+  .thumb .chk{position:absolute;top:6px;left:6px;width:20px;height:20px;border-radius:5px;border:1.5px solid #fff;background:rgba(26,17,19,.35);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px}
+  .thumb.sel .chk{background:var(--accent);border-color:var(--accent)}
+  .thumb.sel::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 2px var(--accent)}
+  .card-foot{padding:11px 15px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:auto}
+  .card-foot .imgcount{font-size:12px;color:var(--muted)}
+  .card-empty{padding:22px 15px;color:var(--muted);font-size:12.5px;text-align:center;line-height:1.5}
+  .card-empty .retry{margin-top:10px}
+
+  .dock{position:fixed;left:0;right:0;bottom:0;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -6px 24px rgba(26,17,19,.07);transform:translateY(120%);transition:transform .25s ease;z-index:20}
+  .dock.on{transform:none}
+  .dock-inner{max-width:1180px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .dock-info{font-size:13.5px}
+  .dock-info b{font-family:"IBM Plex Mono",monospace}
+  .dock-actions{display:flex;gap:10px;flex-wrap:wrap}
+  .empty-state{text-align:center;color:var(--muted);padding:50px 20px;font-size:14px}
+  .toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%) translateY(20px);opacity:0;background:var(--ink);color:#fff;padding:11px 18px;border-radius:10px;font-size:13.5px;transition:all .25s ease;z-index:40;pointer-events:none;max-width:90vw}
+  .toast.on{opacity:1;transform:translateX(-50%)}
+  footer{color:var(--muted);font-size:12.5px;padding:8px 0 24px;line-height:1.6}
+  @media(max-width:520px){.lead h1{font-size:22px}.head-inner{gap:8px}}
+</style>
+</head>
+<body>
+<div class="topbar"></div>
+<header>
+  <div class="wrap head-inner">
+    <div class="logo"><span class="mark">D</span> <span class="txt">Descarga de imágenes · SKU</span></div>
+    <div class="tagline">Busca productos en <b>Dismac</b> por código o nombre y baja sus imágenes en lote.</div>
+  </div>
+</header>
+
+<section class="panel wrap">
+  <div class="lead">
+    <h1>Pega tu lista</h1>
+    <p>Elige cómo buscar: por SKU, por nombre, o por ambos a la vez. Cuando pones SKU y nombre, cada resultado te indica si coincide <b>nombre y SKU</b>, <b>solo nombre</b> o <b>solo SKU</b>.</p>
+  </div>
+
+  <div class="mode-row">
+    <div class="seg" id="seg">
+      <button data-mode="sku" class="active">Por SKU</button>
+      <button data-mode="nombre">Por nombre</button>
+      <button data-mode="ambos">SKU y nombre</button>
+    </div>
+  </div>
+
+  <label class="fld" for="skus"><span id="fldLabel">Códigos SKU</span> <span class="hint" id="fldHint">(uno por línea, o separados por espacio/coma)</span></label>
+  <textarea id="skus" spellcheck="false"></textarea>
+
+  <div class="row">
+    <button class="btn-primary" id="searchBtn">Buscar imágenes</button>
+    <button class="btn-ghost" id="clearBtn">Limpiar</button>
+    <div class="grow"></div>
+  </div>
+
+  <details class="settings">
+    <summary><span class="chev">▶</span> Ajustes de conexión y descarga</summary>
+    <div class="settings-body">
+      <div class="grid-set">
+        <div class="set-item">
+          <label for="proxy">Método de conexión</label>
+          <select id="proxy">
+            <option value="server" selected>Servidor propio (Vercel) — recomendado</option>
+            <option value="auto">Automático (servidor + respaldos públicos)</option>
+            <option value="allorigins">AllOrigins</option>
+            <option value="corsproxy">corsproxy.io</option>
+            <option value="codetabs">CodeTabs</option>
+            <option value="direct">Conexión directa</option>
+            <option value="custom">Proxy personalizado…</option>
+          </select>
+          <div class="set-note">En Vercel usa <code>/api/proxy</code>. Si sale HTTP 404, la función no se desplegó (ver instrucciones).</div>
+        </div>
+        <div class="set-item" id="customWrap" style="display:none">
+          <label for="customProxy">URL del proxy personalizado</label>
+          <input type="text" id="customProxy" placeholder="https://mi-proxy.com/?url=">
+          <div class="set-note">La URL del recurso se añade al final, codificada.</div>
+        </div>
+        <div class="set-item">
+          <label for="delay">Pausa entre búsquedas (ms)</label>
+          <input type="number" id="delay" value="250" min="0" step="50">
+        </div>
+        <div class="set-item">
+          <label for="base">Dominio del catálogo</label>
+          <input type="text" id="base" value="https://www.dismac.com.bo">
+        </div>
+      </div>
+      <div class="test-row">
+        <button class="btn-ghost" id="testBtn">Probar conexión</button>
+        <span class="test-result" id="testResult"></span>
+      </div>
+    </div>
+  </details>
+
+  <div class="banner err" id="errBanner"></div>
+
+  <div class="status-bar" id="statusBar">
+    <div class="track"><div class="fill" id="fill"></div></div>
+    <div class="counts">
+      <span class="c-tot">Procesados <b id="cDone">0</b>/<b id="cTot">0</b></span>
+      <span class="c-ok">Encontrados <b id="cOk">0</b></span>
+      <span class="c-err">Sin resultado <b id="cErr">0</b></span>
+    </div>
+  </div>
+  <p class="conn-note" id="connNote"></p>
+
+  <div class="results-tools" id="resultsTools">
+    <div class="rt-left">
+      <button class="linklike" id="selAll">Seleccionar todo</button>
+      <button class="linklike" id="selNone">Quitar selección</button>
+      <button class="linklike" id="retryFails">Reintentar fallidos</button>
+      <span class="selcount" id="selCount">0 imágenes seleccionadas</span>
+    </div>
+    <button class="btn-ghost" id="csvBtn">Descargar reporte (CSV)</button>
+  </div>
+
+  <div class="cards" id="cards"></div>
+  <div class="empty-state" id="emptyState">Aún no hay resultados. Pega tu lista y pulsa <b>Buscar imágenes</b>.</div>
+</section>
+
+<div class="dock" id="dock">
+  <div class="dock-inner">
+    <div class="dock-info"><b id="dockCount">0</b> imágenes listas para descargar</div>
+    <div class="dock-actions">
+      <button class="btn-ghost" id="zipSelBtn">Descargar seleccionadas (ZIP)</button>
+      <button class="btn-primary" id="zipAllBtn">Descargar todo (ZIP)</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<footer class="wrap">Herramienta de uso interno para diseño. Descarga con moderación y respeta los términos de uso del sitio de origen.</footer>
+
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const el = (t,c)=>{const e=document.createElement(t);if(c)e.className=c;return e;};
+const sleep = ms => new Promise(r=>setTimeout(r,ms));
+const state = { results: [], workingProxy: null, mode: "sku" };
+
+/* ---------- Proxies ---------- */
+const PROXIES = {
+  server:     { label:"Servidor propio", make:u=>"/api/proxy?url="+encodeURIComponent(u) },
+  direct:     { label:"Directo",         make:u=>u },
+  allorigins: { label:"AllOrigins",      make:u=>"https://api.allorigins.win/raw?url="+encodeURIComponent(u) },
+  corsproxy:  { label:"corsproxy.io",    make:u=>"https://corsproxy.io/?url="+encodeURIComponent(u) },
+  codetabs:   { label:"CodeTabs",        make:u=>"https://api.codetabs.com/v1/proxy/?quest="+encodeURIComponent(u) },
+};
+const AUTO_ORDER = ["server","allorigins","corsproxy","codetabs","direct"];
+function selectedMode(){ return $("#proxy").value; }
+function proxyList(){
+  const m=selectedMode();
+  if(m==="auto"){ const w=state.workingProxy; return w?[w,...AUTO_ORDER.filter(k=>k!==w)]:AUTO_ORDER.slice(); }
+  if(m==="custom") return ["custom"];
+  return [m];
+}
+function buildUrl(key,url){
+  if(key==="custom"){ const c=$("#customProxy").value.trim(); return c?c+encodeURIComponent(url):url; }
+  return PROXIES[key].make(url);
+}
+async function fetchJsonCascade(url){
+  const keys=proxyList(); let lastErr="";
+  for(const key of keys){
+    try{
+      const res=await fetch(buildUrl(key,url),{headers:{Accept:"application/json"}});
+      if(!res.ok){ lastErr="HTTP "+res.status; continue; }
+      const data=JSON.parse(await res.text());
+      state.workingProxy=(key in PROXIES)?key:state.workingProxy;
+      return {data,key};
+    }catch(e){ lastErr=e.message||"fallo"; }
+  }
+  throw new Error(lastErr||"sin conexión");
+}
+async function fetchBlobCascade(url){
+  const keys=proxyList(); let lastErr="";
+  for(const key of keys){
+    try{
+      const res=await fetch(buildUrl(key,url));
+      if(!res.ok){ lastErr="HTTP "+res.status; continue; }
+      const b=await res.blob(); if(b.size<64){ lastErr="vacío"; continue; }
+      return b;
+    }catch(e){ lastErr=e.message||"fallo"; }
+  }
+  throw new Error(lastErr||"sin conexión");
+}
+
+/* ---------- VTEX helpers ---------- */
+function base(){ return $("#base").value.trim().replace(/\/+$/,""); }
+function normalizeProducts(data){
+  if(Array.isArray(data)) return data;
+  if(data && Array.isArray(data.products)) return data.products;
+  return [];
+}
+function collectImages(products){
+  const out=[]; const seen=new Set();
+  for(const p of products) for(const it of (p.items||[])) for(const im of (it.images||[])){
+    const u=im.imageUrl; if(!u) continue;
+    const key=im.imageId||u; if(seen.has(key)) continue; seen.add(key);
+    out.push({url:u, hires:hiRes(u)});
+  }
+  return out;
+}
+function hiRes(u){ try{ const m=u.match(/\/arquivos\/ids\/(\d+)/); if(m){ const o=new URL(u); return o.origin+"/arquivos/ids/"+m[1]; } }catch(e){} return u; }
+function extFromUrl(u){ const m=u.split("?")[0].match(/\.(jpe?g|png|webp|gif|bmp)$/i); return m?m[1].toLowerCase().replace("jpeg","jpg"):"jpg"; }
+const norm = s => String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"");
+const normSp = s => String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+function skuIds(p){
+  const s=[];
+  if(p.productReference) s.push(p.productReference);
+  if(p.productId) s.push(p.productId);
+  if(p.productReferenceCode) s.push(p.productReferenceCode);
+  for(const it of (p.items||[])){
+    if(it.itemId) s.push(it.itemId);
+    if(it.ean) s.push(it.ean);
+    if(it.referenceId) for(const r of it.referenceId) if(r && r.Value) s.push(r.Value);
+  }
+  return s;
+}
+function skuMatch(p,sku){
+  const q=norm(sku); if(!q) return false;
+  return skuIds(p).some(id=>{ const n=norm(id); if(!n) return false; return n===q || n.includes(q) || (q.includes(n)&&n.length>=4); });
+}
+function nameMatch(p,name){
+  const toks=normSp(name).split(" ").filter(t=>t.length>=3);
+  if(!toks.length) return false;
+  const hay=normSp(p.productName||p.productTitle||"");
+  let hit=0; for(const t of toks) if(hay.includes(t)) hit++;
+  return hit/toks.length >= 0.6;
+}
+
+/* ---------- Search one row ---------- */
+async function searchRow(row){
+  const b=base();
+  const pool=[];
+  let anyOk=false, anyErr=false, lastErr="";
+  const add=arr=>{ for(const p of arr){ if(!pool.some(x=>(x.productId||x.productReference)===(p.productId||p.productReference))) pool.push(p); } };
+  const tryUrl=async u=>{ try{ const r=await fetchJsonCascade(u); anyOk=true; add(normalizeProducts(r.data)); }catch(e){ anyErr=true; lastErr=e.message||"sin conexión"; } };
+
+  if(row.sku){
+    await tryUrl(`${b}/api/catalog_system/pub/products/search?fq=alternateIds_RefId:${encodeURIComponent(row.sku)}`);
+    if(!pool.length) await tryUrl(`${b}/api/catalog_system/pub/products/search?ft=${encodeURIComponent(row.sku)}&_from=0&_to=9`);
+    if(!pool.length) await tryUrl(`${b}/api/io/_v/api/intelligent-search/product_search/?query=${encodeURIComponent(row.sku)}&count=10`);
+  }
+  if(row.name){
+    await tryUrl(`${b}/api/catalog_system/pub/products/search?ft=${encodeURIComponent(row.name)}&_from=0&_to=9`);
+    if(!pool.length) await tryUrl(`${b}/api/io/_v/api/intelligent-search/product_search/?query=${encodeURIComponent(row.name)}&count=10`);
+  }
+  if(!pool.length){
+    if(!anyOk && anyErr) return {status:"error", error:lastErr}; // problema de conexión, no "sin resultado"
+    return {status:"empty"};
+  }
+
+  let best=null, bestScore=-1;
+  for(const p of pool){
+    const sM=row.sku?skuMatch(p,row.sku):false;
+    const nM=row.name?nameMatch(p,row.name):false;
+    let score=(sM?2:0)+(nM?1:0);
+    if(score===0) score=0.1; // found something
+    if(score>bestScore){ bestScore=score; best={p,sM,nM}; }
+  }
+  const p=best.p;
+  return { status:"ok", name:p.productName||p.productTitle||"", images:collectImages([p]),
+           url:p.link||p.linkText||"", skuMatch:best.sM, nameMatch:best.nM };
+}
+
+/* ---------- Match badge ---------- */
+function matchBadge(r){
+  const hasS=!!(r.query&&r.query.sku), hasN=!!(r.query&&r.query.name);
+  if(hasS&&hasN){
+    if(r.skuMatch&&r.nameMatch) return ["b-ok","Coincide nombre y SKU"];
+    if(r.skuMatch) return ["b-info","Coincide solo SKU"];
+    if(r.nameMatch) return ["b-warn","Coincide solo nombre"];
+    return ["b-warn","Coincidencia aproximada"];
+  }
+  if(hasS) return r.skuMatch?["b-ok","Coincide SKU"]:["b-info","Resultado por SKU"];
+  if(hasN) return r.nameMatch?["b-ok","Coincide nombre"]:["b-warn","Resultado por nombre"];
+  return ["b-ok","Encontrado"];
+}
+function label(r){ return r.query.sku || r.query.name || "—"; }
+
+/* ---------- Render ---------- */
+function safe(n){ return String(n).replace(/[^\w.-]+/g,"_").slice(0,60) || "producto"; }
+function renderCard(r,idx){
+  const card=el("div","card"); card.dataset.idx=idx;
+  const head=el("div","card-head");
+  const q=el("div","q-line");
+  if(r.query.sku){ const t=el("div","q-tag"); t.textContent="SKU"; q.appendChild(t); const s=el("div","q-sku"); s.textContent=r.query.sku; q.appendChild(s); }
+  if(r.query.name){ const t=el("div","q-tag"); t.textContent="Nombre buscado"; q.appendChild(t); const n=el("div","q-name"); n.textContent=r.query.name; q.appendChild(n); }
+  head.appendChild(q);
+
+  const badge=el("span","badge");
+  if(r.status==="loading"){ badge.className="badge b-load"; badge.textContent="Buscando…"; }
+  else if(r.status==="ok"){ const [cls,txt]=matchBadge(r); badge.className="badge "+cls; badge.textContent=txt+" · "+r.images.length+" img"; }
+  else if(r.status==="empty"){ badge.className="badge b-warn"; badge.textContent="Sin resultado"; }
+  else { badge.className="badge b-err"; badge.textContent="Error de conexión"; }
+  head.appendChild(badge);
+  if(r.status==="ok" && r.name){ const pn=el("div","pname"); pn.textContent=r.name; head.appendChild(pn); }
+  card.appendChild(head);
+
+  if(r.status==="ok" && r.images.length){
+    const thumbs=el("div","thumbs");
+    r.images.forEach((im,i)=>{
+      const t=el("div","thumb"); if(im.selected)t.classList.add("sel");
+      const img=el("img"); img.loading="lazy"; img.src=im.url; img.alt=label(r)+" "+(i+1);
+      const chk=el("div","chk"); chk.textContent=im.selected?"✓":"";
+      t.appendChild(img); t.appendChild(chk);
+      t.addEventListener("click",()=>{im.selected=!im.selected;t.classList.toggle("sel",im.selected);chk.textContent=im.selected?"✓":"";updateSelUI();});
+      thumbs.appendChild(t);
+    });
+    card.appendChild(thumbs);
+    const foot=el("div","card-foot");
+    const ic=el("span","imgcount"); ic.textContent=r.images.length+" imagen(es)"; foot.appendChild(ic);
+    const dl=el("button","linklike"); dl.textContent="Descargar este"; dl.style.padding="4px 0";
+    dl.addEventListener("click",()=>zipDownload([{...r,_all:true}],`${safe(label(r))}.zip`));
+    foot.appendChild(dl); card.appendChild(foot);
+  } else {
+    const e=el("div","card-empty");
+    if(r.status==="error"){
+      e.innerHTML="No se pudo conectar.<br><span style='font-size:11.5px'>"+(r.error||"")+"</span>";
+      const btn=el("button","btn-ghost retry"); btn.textContent="Reintentar"; btn.style.fontSize="12px"; btn.style.padding="7px 12px";
+      btn.addEventListener("click",()=>retryOne(idx)); e.appendChild(btn);
+    } else if(r.status==="ok"){ e.textContent="Producto encontrado pero sin imágenes."; }
+    else { e.textContent="No se encontró en el catálogo."; }
+    card.appendChild(e);
+  }
+  return card;
+}
+function replaceCard(i){ const c=$("#cards"); const fresh=renderCard(state.results[i],i); c.children[i].replaceWith(fresh); }
+function updateSelUI(){
+  let sel=0,tot=0;
+  for(const r of state.results) if(r.status==="ok") for(const im of r.images){tot++; if(im.selected)sel++;}
+  $("#selCount").textContent=sel+" imágenes seleccionadas";
+  $("#dockCount").textContent=tot;
+  $("#dock").classList.toggle("on",tot>0);
+  $("#zipSelBtn").disabled=sel===0; $("#zipSelBtn").style.opacity=sel===0?.5:1;
+}
+
+/* ---------- Parse input by mode ---------- */
+// Separa "SKU  Nombre" aceptando | , tab, 2+ espacios, o un espacio simple.
+function splitSkuName(line){
+  if(line.includes("|")){ const p=line.split("|"); return [p[0].trim(), p.slice(1).join("|").trim()]; }
+  if(line.includes("\t")){ const p=line.split("\t").filter(x=>x.trim()!==""); return [(p[0]||"").trim(), p.slice(1).join(" ").trim()]; }
+  let m=line.match(/^(\S+)\s{2,}(.+)$/); if(m) return [m[1].trim(), m[2].trim()];
+  m=line.match(/^(\S+)\s+(.+)$/);       if(m) return [m[1].trim(), m[2].trim()];
+  return [line.trim(), ""];
+}
+function parseInput(){
+  const lines=$("#skus").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  const rows=[];
+  for(const line of lines){
+    if(state.mode==="sku"){
+      line.split(/[\s,;]+/).map(s=>s.trim()).filter(Boolean).forEach(s=>rows.push({sku:s,name:""}));
+    } else if(state.mode==="nombre"){
+      rows.push({sku:"",name:line});
+    } else { // ambos
+      const [sku,name]=splitSkuName(line);
+      rows.push({sku, name});
+    }
+  }
+  // dedupe
+  const seen=new Set(); return rows.filter(r=>{ const k=r.sku+"||"+r.name; if(seen.has(k))return false; seen.add(k); return true; });
+}
+
+async function processIndex(i){
+  const r=state.results[i];
+  try{
+    const res=await searchRow(r.query);
+    r.status=res.status; r.name=res.name||""; r.url=res.url; r.error="";
+    r.skuMatch=res.skuMatch; r.nameMatch=res.nameMatch;
+    r.images=(res.images||[]).map(im=>({...im,ext:extFromUrl(im.hires||im.url),selected:true}));
+  }catch(e){ r.status="error"; r.error=e.message; r.images=[]; }
+  replaceCard(i);
+}
+async function run(){
+  const rows=parseInput();
+  if(!rows.length){ toast("Escribe al menos un dato para buscar."); return; }
+  $("#errBanner").classList.remove("on");
+  $("#searchBtn").disabled=true; $("#searchBtn").textContent="Buscando…";
+  $("#emptyState").style.display="none";
+  $("#statusBar").classList.add("on"); $("#resultsTools").classList.add("on");
+  state.workingProxy=null;
+  const cards=$("#cards"); cards.innerHTML="";
+  state.results=rows.map(q=>({query:q,status:"loading",images:[]}));
+  state.results.forEach((r,i)=>cards.appendChild(renderCard(r,i)));
+  $("#cTot").textContent=rows.length;
+
+  let done=0,ok=0,empty=0,err=0;
+  const delay=Math.max(0,parseInt($("#delay").value)||0);
+  for(let i=0;i<state.results.length;i++){
+    await processIndex(i);
+    const st=state.results[i].status;
+    if(st==="ok")ok++; else if(st==="empty")empty++; else err++;
+    done++;
+    $("#cDone").textContent=done; $("#cOk").textContent=ok; $("#cErr").textContent=empty+err;
+    $("#fill").style.width=(done/state.results.length*100)+"%";
+    updateSelUI();
+    if(i<state.results.length-1 && delay) await sleep(delay);
+  }
+  $("#searchBtn").disabled=false; $("#searchBtn").textContent="Buscar imágenes";
+  if(state.workingProxy){ $("#connNote").classList.add("on"); $("#connNote").innerHTML="Conexión activa vía <b>"+(PROXIES[state.workingProxy]?.label||state.workingProxy)+"</b>."; }
+  else $("#connNote").classList.remove("on");
+
+  if(err>0 && ok===0 && empty===0){
+    $("#errBanner").classList.add("on");
+    $("#errBanner").innerHTML="<b>No hubo conexión con Dismac.</b> Si el método es «Servidor propio» y sale HTTP 404, la función <code>/api/proxy</code> no se desplegó en Vercel. Abre <code>tu-sitio.vercel.app/api/proxy</code> en el navegador: debe mostrar <code>{\"ok\":true}</code>. Si sale 404, vuelve a desplegar con los archivos actualizados (incluye <code>api/proxy.js</code> y <code>vercel.json</code>).";
+  }
+}
+async function retryOne(i){ state.results[i]={...state.results[i],status:"loading",error:""}; replaceCard(i); await processIndex(i); updateSelUI(); }
+async function retryFails(){
+  const idxs=state.results.map((r,i)=>r.status==="error"?i:-1).filter(i=>i>=0);
+  if(!idxs.length){ toast("No hay fallidos."); return; }
+  $("#errBanner").classList.remove("on");
+  for(const i of idxs){ state.results[i].status="loading"; replaceCard(i); }
+  for(const i of idxs){ await processIndex(i); updateSelUI(); await sleep(200); }
+  toast("Reintento terminado.");
+}
+
+/* ---------- Diagnóstico ---------- */
+async function testConnection(){
+  const tr=$("#testResult"); tr.className="test-result"; tr.innerHTML="<span class='row-note'>Probando todos los métodos…</span>";
+  const b=base();
+  const url=`${b}/api/catalog_system/pub/products/search?ft=samsung&_from=0&_to=0`;
+  const order=["server","allorigins","corsproxy","codetabs","direct"];
+  const lines=[]; let anyOk=false, firstOk=null, server404=false;
+  for(const key of order){
+    const lb=PROXIES[key].label;
+    try{
+      const res=await fetch(buildUrl(key,url),{headers:{Accept:"application/json"}});
+      if(!res.ok){ if(key==="server"&&res.status===404) server404=true; lines.push(`<span class='row-bad'>✗ ${lb}: HTTP ${res.status}</span>`); continue; }
+      let data; try{ data=JSON.parse(await res.text()); }
+      catch(e){ lines.push(`<span class='row-bad'>✗ ${lb}: respondió pero no es JSON</span>`); continue; }
+      const prods=normalizeProducts(data);
+      if(Array.isArray(data)||Array.isArray(data.products)){ lines.push(`<span class='row-ok'>✓ ${lb}: OK — ${prods.length} resultado(s)</span>`); anyOk=true; if(!firstOk)firstOk=key; }
+      else lines.push(`<span class='row-bad'>✗ ${lb}: JSON con formato inesperado</span>`);
+    }catch(e){ lines.push(`<span class='row-bad'>✗ ${lb}: sin conexión / bloqueo CORS</span>`); }
+  }
+  if(firstOk) state.workingProxy=firstOk;
+  if(server404) lines.push("<span class='row-note'>El 404 del servidor propio = la función no está desplegada. Abre <b>/api/proxy</b> directamente en el navegador; debe decir {ok:true}. Si no, redepliega incluyendo api/proxy.js y vercel.json.</span>");
+  else if(!anyOk) lines.push("<span class='row-note'>Si abriste el archivo en tu PC (file://), «Servidor propio» solo funciona en Vercel. Súbelo o usa «Automático».</span>");
+  else if(firstOk!=="server") lines.push("<span class='row-note'>Usa el método marcado con ✓ en «Método de conexión».</span>");
+  tr.innerHTML=lines.join("<br>");
+}
+
+/* ---------- ZIP ---------- */
+async function zipDownload(results,filename){
+  const items=[];
+  for(const r of results){ if(r.status!=="ok")continue; r.images.forEach((im,i)=>{ if(r._all||im.selected) items.push({r,im,i}); }); }
+  if(!items.length){ toast("No hay imágenes seleccionadas."); return; }
+  const btns=[...document.querySelectorAll(".dock-actions button")]; btns.forEach(b=>b.disabled=true);
+  toast("Preparando ZIP… "+items.length+" imágenes");
+  const zip=new JSZip(); let done=0,fails=0;
+  for(const {r,im,i} of items){
+    try{ const blob=await fetchBlobCascade(im.hires||im.url); zip.folder(safe(label(r))).file(`${safe(label(r))}_${String(i+1).padStart(2,"0")}.${im.ext}`,blob); }
+    catch(e){ fails++; }
+    done++; if(done%4===0) toast(`Descargando… ${done}/${items.length}`);
+  }
+  if(!Object.keys(zip.files).length){ toast("No se pudieron bajar las imágenes."); btns.forEach(b=>b.disabled=false); return; }
+  const content=await zip.generateAsync({type:"blob"}); saveAs(content,filename||"dismac_imagenes.zip");
+  toast(`Listo: ${done-fails} imágenes${fails?` (${fails} fallaron)`:""}.`);
+  btns.forEach(b=>b.disabled=false);
+}
+
+/* ---------- CSV ---------- */
+function downloadCsv(){
+  const rows=[["sku_buscado","nombre_buscado","estado","coincidencia","producto_encontrado","num_imagenes","urls"]];
+  for(const r of state.results){
+    let coincidencia="";
+    if(r.status==="ok"){ coincidencia=matchBadge(r)[1]; }
+    rows.push([r.query.sku||"", r.query.name||"", r.status, coincidencia, (r.name||"").replace(/"/g,"'"),
+      r.status==="ok"?r.images.length:0, r.status==="ok"?r.images.map(i=>i.hires||i.url).join(" | "):""]);
+  }
+  const csv=rows.map(row=>row.map(c=>`"${c}"`).join(",")).join("\n");
+  saveAs(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"}),"reporte_skus.csv");
+}
+
+/* ---------- toast ---------- */
+let toastT;
+function toast(m){ const t=$("#toast"); t.textContent=m; t.classList.add("on"); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("on"),2600); }
+
+/* ---------- mode switch ---------- */
+const EXAMPLES = {
+  sku: "ASU-X1407pQA-V14X116512\nSM-X236BZAABVO\nLENZAFM0218EC\nPM161Q\nC11CJ68303",
+  nombre: "Laptop Asus Vivobook 14\nTablet Samsung Galaxy Tab A9\nLicuadora Oster negra",
+  ambos: "SM-X236BZAABVO | Tablet Samsung Galaxy Tab A9\nC11CJ68303 | Impresora Epson EcoTank\nLENZAFM0218EC | Laptop Lenovo IdeaPad"
+};
+function setMode(m){
+  state.mode=m;
+  [...$("#seg").children].forEach(b=>b.classList.toggle("active",b.dataset.mode===m));
+  if(m==="sku"){ $("#fldLabel").textContent="Códigos SKU"; $("#fldHint").textContent="(uno por línea, o separados por espacio/coma)"; }
+  if(m==="nombre"){ $("#fldLabel").textContent="Nombres de producto"; $("#fldHint").textContent="(uno por línea)"; }
+  if(m==="ambos"){ $("#fldLabel").textContent="SKU y nombre"; $("#fldHint").textContent="(una línea por producto:  SKU  Nombre  — separa con espacios, tab o | )"; }
+  $("#skus").value=EXAMPLES[m];
+}
+
+/* ---------- wire ---------- */
+$("#seg").addEventListener("click",e=>{ const b=e.target.closest("button"); if(b) setMode(b.dataset.mode); });
+$("#proxy").addEventListener("change",e=>{ $("#customWrap").style.display=e.target.value==="custom"?"block":"none"; });
+$("#searchBtn").addEventListener("click",run);
+$("#testBtn").addEventListener("click",testConnection);
+$("#retryFails").addEventListener("click",retryFails);
+$("#clearBtn").addEventListener("click",()=>{ $("#skus").value=""; $("#cards").innerHTML=""; state.results=[]; $("#statusBar").classList.remove("on"); $("#resultsTools").classList.remove("on"); $("#dock").classList.remove("on"); $("#connNote").classList.remove("on"); $("#errBanner").classList.remove("on"); $("#emptyState").style.display="block"; });
+$("#selAll").addEventListener("click",()=>{ state.results.forEach(r=>r.status==="ok"&&r.images.forEach(im=>im.selected=true)); rerender(); });
+$("#selNone").addEventListener("click",()=>{ state.results.forEach(r=>r.status==="ok"&&r.images.forEach(im=>im.selected=false)); rerender(); });
+$("#zipAllBtn").addEventListener("click",()=>zipDownload(state.results.map(r=>({...r,_all:true})),"dismac_imagenes.zip"));
+$("#zipSelBtn").addEventListener("click",()=>zipDownload(state.results,"dismac_seleccionadas.zip"));
+$("#csvBtn").addEventListener("click",downloadCsv);
+function rerender(){ const c=$("#cards"); c.innerHTML=""; state.results.forEach((r,i)=>c.appendChild(renderCard(r,i))); updateSelUI(); }
+setMode("sku");
+</script>
+</body>
+</html>
